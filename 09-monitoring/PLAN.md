@@ -58,7 +58,7 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - 🤔 Predict: the api logs to a file inside its container instead of stdout. What does Loki see?
 - Add `loki` + `alloy` + configs, Loki data source in Grafana, Explore: all api logs, only errors, logs next to the metrics graph for the same time range.
 - [x] ✅ Checkpoint: I trigger a 500 and find its log line in Grafana by label + text. Why: why few labels (service) and NOT a label per user id?
-- 🔨 Mini break-it:
+- 🔨 Mini break-it: no NEW api lines in Loki, old ones still there → alloy stopped. ✔ (no hint)
 
 ## Step 6 — Alert to Telegram
 - Concept: an alert rule = a PromQL expression + `for:` (how long it must be true, to skip blips). Prometheus only FIRES alerts; **Alertmanager** groups them, stops repeats, and sends them (Telegram, Slack, email). States: inactive → pending → firing → resolved. Alert on symptoms users feel (down, error rate, disk almost full), not on every number.
@@ -131,6 +131,7 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - First query `{service="api"}` = "No logs volume": nothing broken, the api only logged at startup (2 h earlier) and Explore shows the last 1 h. Check the TIME RANGE before the pipeline. Claude added `api/src/request-logger.ts`: one JSON line per request on stdout (level, method, path, status, ms), `/metrics` skipped.
 - Checkpoint ✓ (2026-11-30): `stop postgres` → 503s → found with `{service="api"} |= "error"` and `{service="api"} | json | status >= 500`. `|=` is only a text search (like grep; matches because the logger writes `"level":"error"`), `| json` really parses the fields.
 - Mistake: Checkpoint why ✗ (R110): "user_id as a label → all should be good". No: one stream per label combination → 100,000 streams, index explodes. Few fixed labels; endless values stay in the text.
+- 🔨 Mini break-it (`docker compose stop alloy`): went straight to `compose ps` → "alloy is exited" ✓ no hint (the order learned in Step 4's break-it: is it running → logs → network).
 ### Step 6
 ### Step 7
 ### Step 8
