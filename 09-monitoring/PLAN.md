@@ -132,6 +132,7 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - Checkpoint ✓ (2026-11-30): `stop postgres` → 503s → found with `{service="api"} |= "error"` and `{service="api"} | json | status >= 500`. `|=` is only a text search (like grep; matches because the logger writes `"level":"error"`), `| json` really parses the fields.
 - Mistake: Checkpoint why ✗ (R110): "user_id as a label → all should be good". No: one stream per label combination → 100,000 streams, index explodes. Few fixed labels; endless values stay in the text.
 - 🔨 Mini break-it (`docker compose stop alloy`): went straight to `compose ps` → "alloy is exited" ✓ no hint (the order learned in Step 4's break-it: is it running → logs → network).
+- Mistake: break-it why ✗ (R111): "if lost they won't be connected to prom" → logs never go to Prometheus (two separate pipelines, only Grafana reads both). Checked in Loki: a steady 288 lines/min straight through the Alloy restart, no gap. Docker keeps the stdout on disk, Alloy continues from its saved position.
 ### Step 6
 ### Step 7
 ### Step 8
