@@ -34,5 +34,22 @@ services:
       - /:/host:ro # the host's whole filesystem, read-only
     restart: unless-stopped
 
+  # the UI: draws graphs from Prometheus (and later Loki). Stores no metrics itself.
+  grafana:
+    image: grafana/grafana:12.1.1
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD} # only used on the FIRST start (then it lives in grafanadata)
+    ports:
+      - "127.0.0.1:3001:3000" # UI only from this machine
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro # data sources + "where are the dashboards", from git
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro # the dashboard JSON files, from git
+      - grafanadata:/var/lib/grafana # users, settings, dashboards clicked in the UI
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
 volumes:
   promdata:
+  grafanadata:

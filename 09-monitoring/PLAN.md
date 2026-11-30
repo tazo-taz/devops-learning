@@ -3,7 +3,7 @@
 **Goal:** Add Prometheus (metrics), Grafana (dashboards), and Loki (logs). Expose metrics from NestJS, and add exporters for Postgres and the server itself. Set up an alert, for example "API is down", sent to Telegram.
 **You learn:** observability, which is a skill interviewers love to ask about.
 **Done when:**
-- [ ] a Grafana dashboard shows requests per second, errors, CPU, and DB connections
+- [x] a Grafana dashboard shows requests per second, errors, CPU, and DB connections
 - [ ] the api's container logs are searchable in Grafana (Loki)
 - [ ] stopping the api sends an "API is down" message to Telegram, and a "resolved" one when it's back
 
@@ -46,11 +46,11 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - 🔨 Mini break-it: `pg_stat_activity_count` empty → exporter's DB password changed in Postgres. ✔ (no hint)
 - 🔨 Mini break-it: node target DOWN while the container is `Up` → container off the compose network. ✔ (with hints)
 
-## Step 4 — Grafana dashboard
+## Step 4 — Grafana dashboard ✔
 - Concept: Grafana = a UI over data sources (Prometheus now, Loki later). Dashboard = panels, each panel = one query. Provisioning = data sources + dashboards as FILES in git (not clicked together and lost with the volume). The four numbers to watch: rate, errors, duration (RED) + resources.
 - 🤔 Predict: the Grafana container is deleted and recreated. Which of these survive: a dashboard clicked in the UI, a provisioned one, the metrics themselves?
 - Add `grafana` with a provisioned Prometheus data source, build panels: requests/s, error % (5xx), p95 duration, CPU, memory, DB connections. Export the dashboard JSON into the repo.
-- [ ] ✅ Checkpoint: the dashboard shows all four "Done when" numbers and reacts to a `curl` loop. Why: why p95 and not the average?
+- [x] ✅ Checkpoint: the dashboard shows all four "Done when" numbers and reacts to a `curl` loop. Why: why p95 and not the average?
 - 🔨 Mini break-it:
 
 ## Step 5 — Logs with Loki
@@ -117,6 +117,12 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - Question: how does Prometheus know where to connect? → `prometheus.yml` `scrape_configs` targets (`node-exporter:9100`), service names resolved by Docker's DNS on the shared network; plain HTTP GET `/metrics`, it never reads logs.
 - Mistake: 🔨 Mini break-it 2 (`docker network disconnect`): no idea at first; then guessed "node-exporter has no `ports:`" (not needed between containers, R108). Good own clue: the PORTS column in `compose ps` was empty (normally `9100/tcp`). With the `docker inspect ... .NetworkSettings.Networks` hint → "not in the same network" ✓. Fix: `up -d --force-recreate node-exporter`.
 ### Step 4
+- Predict (2 of 3): metrics survive ✓ (they live in Prometheus, Grafana only draws), clicked charts get deleted ✓ (only if `/var/lib/grafana` has no volume). Skipped the provisioned one: a file in git, reloaded on every start, always survives.
+- Claude wrote: `grafana` service (`127.0.0.1:3001`, `grafanadata` volume), `grafana/provisioning/datasources/prometheus.yml` (fixed uid `prometheus`), `grafana/provisioning/dashboards/dashboards.yml` (loads every JSON in `grafana/dashboards/`), `GRAFANA_PASSWORD` in `.env.example`.
+- I built 6 panels in the UI (queries given, syntax is lookup): `sum(rate(http_requests_total[1m]))`, errors % with `{status=~"5.."}`, `histogram_quantile(0.95, sum by (le) (rate(..._bucket[1m])))`, CPU %, memory %, `sum(pg_stat_activity_count)`. Without `sum()` = one line per route + status + copy.
+- Predict ✓: errors % with no 5xx yet = "No data", not 0 (a counter series is only born on its first increment). `docker compose stop postgres` → `/api/health` 503 → the panel climbs; falls back ~1 min after (`[1m]` window).
+- Checkpoint ✓ (2026-11-30): exported the JSON → `grafana/dashboards/api-overview.json` (Claude set title + fixed uid `api-overview`). For a while there were 2 "API overview": the clicked one (in the volume) and the provisioned one (from the file). Destroy test: `compose rm -sf grafana` + `docker volume rm 09-monitoring_grafanadata` + `up -d` → the dashboard is still there.
+- Checkpoint why: p95, not average: 99 requests at 10 ms + 1 at 5 s → average 60 ms describes nobody and hides the slow one (10 ms is the typical/median value, not the average).
 ### Step 5
 ### Step 6
 ### Step 7

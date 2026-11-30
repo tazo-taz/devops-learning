@@ -1,0 +1,9 @@
+# tells Grafana: load every dashboard JSON file found in this folder
+apiVersion: 1
+
+providers:
+  - name: files
+    type: file
+    allowUiUpdates: false # the file in git is the truth; UI edits must be exported back into it
+    options:
+      path: /var/lib/grafana/dashboards
