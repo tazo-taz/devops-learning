@@ -51,7 +51,7 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - 🤔 Predict: the Grafana container is deleted and recreated. Which of these survive: a dashboard clicked in the UI, a provisioned one, the metrics themselves?
 - Add `grafana` with a provisioned Prometheus data source, build panels: requests/s, error % (5xx), p95 duration, CPU, memory, DB connections. Export the dashboard JSON into the repo.
 - [x] ✅ Checkpoint: the dashboard shows all four "Done when" numbers and reacts to a `curl` loop. Why: why p95 and not the average?
-- 🔨 Mini break-it:
+- 🔨 Mini break-it: `DB connections` panel stops → postgres-exporter stopped. ✔ (with hints)
 
 ## Step 5 — Logs with Loki
 - Concept: so far logs = `docker compose logs` on ONE machine, gone with the container. Alloy (the agent) reads every container's stdout via the Docker socket, adds labels (`service`, `container`), pushes to Loki. Loki indexes only the LABELS, not the text → cheap. Query language LogQL: `{service="api"} |= "error"`. Apps should log to stdout, ideally JSON (one event per line).
@@ -123,6 +123,7 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - Predict ✓: errors % with no 5xx yet = "No data", not 0 (a counter series is only born on its first increment). `docker compose stop postgres` → `/api/health` 503 → the panel climbs; falls back ~1 min after (`[1m]` window).
 - Checkpoint ✓ (2026-11-30): exported the JSON → `grafana/dashboards/api-overview.json` (Claude set title + fixed uid `api-overview`). For a while there were 2 "API overview": the clicked one (in the volume) and the provisioned one (from the file). Destroy test: `compose rm -sf grafana` + `docker volume rm 09-monitoring_grafanadata` + `up -d` → the dashboard is still there.
 - Checkpoint why: p95, not average: 99 requests at 10 ms + 1 at 5 s → average 60 ms describes nobody and hides the slow one (10 ms is the typical/median value, not the average).
+- Mistake: 🔨 Mini break-it (`docker compose stop postgres-exporter`): first "3 panels broken": 2 of them were only my stopped `curl` loop (no traffic → `0 / 0` = NaN → empty panel, not a fault). Read an OLD exporter log line (07:03 UTC = my own `stop postgres` test): check the timestamp before trusting a log. Guessed "not the same network", then "ports are not published" (R108 again: `ports:` is only for the host). With the hint "who is missing in `compose ps`" → exporter exited ✓. Order to look: is it running (`ps`) → then logs → then network.
 ### Step 5
 ### Step 6
 ### Step 7
