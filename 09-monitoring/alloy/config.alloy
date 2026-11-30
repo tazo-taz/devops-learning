@@ -1,0 +1,39 @@
+// Alloy = the agent: finds containers, reads their stdout/stderr, pushes the lines to Loki
+
+// 1. ask Docker which containers exist (re-checked all the time, so new ones appear by themselves)
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+// 2. turn Docker's info about a container into the few labels we search by
+discovery.relabel "containers" {
+  targets = []
+
+  // compose service name -> label `service` (api, nginx, postgres, ...)
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+
+  // "/09-monitoring-api-1" -> label `container` = "09-monitoring-api-1"
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+}
+
+// 3. read every container's stdout/stderr (the same stream `docker logs` shows)
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.write.loki.receiver]
+}
+
+// 4. push the lines to Loki (PUSH: the opposite of Prometheus, which pulls)
+loki.write "loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

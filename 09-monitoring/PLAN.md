@@ -126,6 +126,9 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - Mistake: 🔨 Mini break-it (`docker compose stop postgres-exporter`): first "3 panels broken": 2 of them were only my stopped `curl` loop (no traffic → `0 / 0` = NaN → empty panel, not a fault). Read an OLD exporter log line (07:03 UTC = my own `stop postgres` test): check the timestamp before trusting a log. Guessed "not the same network", then "ports are not published" (R108 again: `ports:` is only for the host). With the hint "who is missing in `compose ps`" → exporter exited ✓. Order to look: is it running (`ps`) → then logs → then network.
 - Break-it why ✓: Prometheus never talks to Postgres, only to the exporter in between; exporter down → no new `pg_*` samples although Postgres is fine. `/targets`: job `postgres` DOWN (opposite of Step 3's break: there the target was UP and `pg_up` = 0). Stopped vs crashed: exit code in `ps -a`, last log lines, `docker events`.
 ### Step 5
+- Mistake: Predict ✗ (R109): answered WHAT is in a log line (timestamp, route, status), not what Loki sees. Answer: NOTHING. `docker compose logs` and Alloy both read only the container's stdout/stderr; a file inside the container is invisible to both and dies with the container.
+- Claude wrote: `loki` + `alloy` services, `alloy/config.alloy` (discover containers → labels `service` + `container` → read stdout → push to Loki), `grafana/provisioning/datasources/loki.yml`.
+- First query `{service="api"}` = "No logs volume": nothing broken, the api only logged at startup (2 h earlier) and Explore shows the last 1 h. Check the TIME RANGE before the pipeline. Claude added `api/src/request-logger.ts`: one JSON line per request on stdout (level, method, path, status, ms), `/metrics` skipped.
 ### Step 6
 ### Step 7
 ### Step 8

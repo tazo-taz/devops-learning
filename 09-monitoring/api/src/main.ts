@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { metricsMiddleware } from './metrics.js';
+import { requestLogger } from './request-logger.js';
 
 async function bootstrap() {
   // the app writes files at runtime (like uploads/cache): record the last start time
@@ -14,6 +15,8 @@ async function bootstrap() {
   app.enableShutdownHooks();
   // count + time every request (see metrics.ts), shown at GET /metrics
   app.use(metricsMiddleware);
+  // one JSON log line per request on stdout (see request-logger.ts), collected by Alloy -> Loki
+  app.use(requestLogger);
   await app.listen(process.env.PORT ?? 3000);
 }
 await bootstrap();

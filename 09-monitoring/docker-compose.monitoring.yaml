@@ -50,6 +50,29 @@ services:
       - prometheus
     restart: unless-stopped
 
+  # stores the logs. Indexes only the LABELS (service, container), not the text.
+  loki:
+    image: grafana/loki:3.5.1
+    command: -config.file=/etc/loki/local-config.yaml # the single-machine config shipped inside the image
+    volumes:
+      - lokidata:/loki # the stored logs survive a recreate
+    restart: unless-stopped
+
+  # the agent: reads every container's stdout via the Docker socket and pushes it to Loki
+  alloy:
+    image: grafana/alloy:v1.10.0
+    command:
+      - run
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro # how it lists containers and reads their logs
+    depends_on:
+      - loki
+    restart: unless-stopped
+
 volumes:
   promdata:
   grafanadata:
+  lokidata:
