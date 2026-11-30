@@ -4,7 +4,7 @@
 **You learn:** observability, which is a skill interviewers love to ask about.
 **Done when:**
 - [x] a Grafana dashboard shows requests per second, errors, CPU, and DB connections
-- [ ] the api's container logs are searchable in Grafana (Loki)
+- [x] the api's container logs are searchable in Grafana (Loki)
 - [ ] stopping the api sends an "API is down" message to Telegram, and a "resolved" one when it's back
 
 > From project 8: the stack runs on a server with HTTPS, CI deploys it, backups run from cron. But every problem so far was found BY HAND: `docker compose logs`, `ps`, `df -h`, after someone noticed the site was down.
@@ -53,11 +53,11 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - [x] ✅ Checkpoint: the dashboard shows all four "Done when" numbers and reacts to a `curl` loop. Why: why p95 and not the average?
 - 🔨 Mini break-it: `DB connections` panel stops → postgres-exporter stopped. ✔ (with hints)
 
-## Step 5 — Logs with Loki
+## Step 5 — Logs with Loki ✔
 - Concept: so far logs = `docker compose logs` on ONE machine, gone with the container. Alloy (the agent) reads every container's stdout via the Docker socket, adds labels (`service`, `container`), pushes to Loki. Loki indexes only the LABELS, not the text → cheap. Query language LogQL: `{service="api"} |= "error"`. Apps should log to stdout, ideally JSON (one event per line).
 - 🤔 Predict: the api logs to a file inside its container instead of stdout. What does Loki see?
 - Add `loki` + `alloy` + configs, Loki data source in Grafana, Explore: all api logs, only errors, logs next to the metrics graph for the same time range.
-- [ ] ✅ Checkpoint: I trigger a 500 and find its log line in Grafana by label + text. Why: why few labels (service) and NOT a label per user id?
+- [x] ✅ Checkpoint: I trigger a 500 and find its log line in Grafana by label + text. Why: why few labels (service) and NOT a label per user id?
 - 🔨 Mini break-it:
 
 ## Step 6 — Alert to Telegram
@@ -129,6 +129,8 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - Mistake: Predict ✗ (R109): answered WHAT is in a log line (timestamp, route, status), not what Loki sees. Answer: NOTHING. `docker compose logs` and Alloy both read only the container's stdout/stderr; a file inside the container is invisible to both and dies with the container.
 - Claude wrote: `loki` + `alloy` services, `alloy/config.alloy` (discover containers → labels `service` + `container` → read stdout → push to Loki), `grafana/provisioning/datasources/loki.yml`.
 - First query `{service="api"}` = "No logs volume": nothing broken, the api only logged at startup (2 h earlier) and Explore shows the last 1 h. Check the TIME RANGE before the pipeline. Claude added `api/src/request-logger.ts`: one JSON line per request on stdout (level, method, path, status, ms), `/metrics` skipped.
+- Checkpoint ✓ (2026-11-30): `stop postgres` → 503s → found with `{service="api"} |= "error"` and `{service="api"} | json | status >= 500`. `|=` is only a text search (like grep; matches because the logger writes `"level":"error"`), `| json` really parses the fields.
+- Mistake: Checkpoint why ✗ (R110): "user_id as a label → all should be good". No: one stream per label combination → 100,000 streams, index explodes. Few fixed labels; endless values stay in the text.
 ### Step 6
 ### Step 7
 ### Step 8
