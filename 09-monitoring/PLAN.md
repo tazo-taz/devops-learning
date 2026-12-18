@@ -148,6 +148,8 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - Checkpoint ✓ (2026-12-18): `/api/metrics` → 403, `/api/users` → 200, all 4 targets UP, CI `ci-09` green (incl. the 403 smoke step). Why ✓: Prometheus scrapes `api:3000` directly on the Docker network; nginx is only the public door and is never on that path.
 - 🔨 Mini break-it (`docker compose stop prometheus`): Telegram silent all night + Grafana metric panels empty → "PROME was down" ✓ no hint. Why 1 ✓: Alertmanager only sends what Prometheus pushes; dead Prometheus = silence that looks like "all fine". Why 2 ✗ (R111 again): "logs should not have worked either". Logs never go through Prometheus: stdout → Alloy → Loki → Grafana. Two separate pipelines; only Grafana reads both.
 ### Step 8
+- Break 1 (node target → port 9101 in `prometheus.yml`): CPU panel empty → found "different port for node exporter" ✓, but via the editor's git diff (the change showed). User asked: commit file breaks so the diff doesn't give them away. Tool path: Targets page → `node` DOWN, endpoint `node-exporter:9101`, error "connection refused" → `docker compose ps` / `logs node-exporter` show it listens on 9100 → the scrape config points at the wrong port.
+- Break 1 why ✓: CPU comes only from node-exporter; requests/errors come from the api's `/metrics`, DB connections from postgres-exporter → each panel depends on its own target.
 ### Step 9
 ### Step 10
 
