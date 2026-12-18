@@ -68,12 +68,12 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - 🔨 Mini break-it: ApiDown firing, Telegram silent → alertmanager stopped. ✔ (no hint)
 - 🔨 Mini break-it: firing, Telegram silent, alertmanager Up → off the network. ✔ (1 hint: read the sender's logs)
 
-## Step 7 — Keep it private + CI
+## Step 7 — Keep it private + CI ✔
 - Concept: `/metrics`, Prometheus and Grafana show internals (routes, versions, load) and Prometheus has no login → never public (R37, R85). nginx blocks `/api/metrics` from outside, monitoring ports bound to `127.0.0.1` or not published, Grafana admin password from `.env`. Retention (`--storage.tsdb.retention.time`) so the disk doesn't fill up (project 8, disk full). Monitoring the monitoring: who tells me Prometheus is down?
 - 🤔 Predict: Prometheus itself dies at night. Which of my alerts fires?
 - Lock it down, set retention, point `ci.yml` at `09-monitoring/` (tests + build + smoke still green; the monitoring stack is not part of the smoke test).
-- [ ] ✅ Checkpoint: from outside `/api/metrics` is refused, Prometheus still scrapes it inside, CI is green on `09-monitoring/`. Why: why can Prometheus still reach `/metrics` when nginx blocks it?
-- 🔨 Mini break-it:
+- [x] ✅ Checkpoint: from outside `/api/metrics` is refused, Prometheus still scrapes it inside, CI is green on `09-monitoring/`. Why: why can Prometheus still reach `/metrics` when nginx blocks it?
+- 🔨 Mini break-it: Telegram silent + metric panels empty, logs fine → Prometheus stopped. ✔ (no hint; logs-vs-metrics why ✗)
 
 ## Step 8 — Break it
 - Claude breaks things one at a time, gives only the symptom (from ROADMAP): a target shows DOWN in Prometheus, a dashboard with no data, an alert that never fires.
@@ -145,6 +145,8 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 ### Step 7
 - Predict ✓: "Prometheus is the main source" → NONE of my alerts fires; Prometheus evaluates the rules, so it can't report its own death. Fix exists (not built): a Watchdog alert that always fires → an external dead-man's switch (e.g. Healthchecks.io) pings me when it STOPS arriving, or a second Prometheus watching the first.
 - Claude wrote: `location ^~ /api/metrics { deny all; }` in all 3 nginx configs, Prometheus retention 15d / 2GB, `ci.yml` → `09-monitoring/` + a smoke step "/api/metrics through nginx = 403".
+- Checkpoint ✓ (2026-12-18): `/api/metrics` → 403, `/api/users` → 200, all 4 targets UP, CI `ci-09` green (incl. the 403 smoke step). Why ✓: Prometheus scrapes `api:3000` directly on the Docker network; nginx is only the public door and is never on that path.
+- 🔨 Mini break-it (`docker compose stop prometheus`): Telegram silent all night + Grafana metric panels empty → "PROME was down" ✓ no hint. Why 1 ✓: Alertmanager only sends what Prometheus pushes; dead Prometheus = silence that looks like "all fine". Why 2 ✗ (R111 again): "logs should not have worked either". Logs never go through Prometheus: stdout → Alloy → Loki → Grafana. Two separate pipelines; only Grafana reads both.
 ### Step 8
 ### Step 9
 ### Step 10
