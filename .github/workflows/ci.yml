@@ -1,11 +1,11 @@
-name: ci-08 # shown in the Actions tab
+name: ci-09 # shown in the Actions tab
 
 on:
   push: # ONLY push (no pull_request) → code from forks never runs on my self-hosted runner
     branches: ["**"] # every branch runs the tests
     tags: ["v*"] # a git tag like v1.0.0 also starts a run (paths: is NOT checked for tags)
     paths:
-      - "08-deploy-vps/**" # only run when something in project 08 changes
+      - "09-monitoring/**" # only run when something in project 09 changes
       - ".github/workflows/ci.yml" # ...or this file itself
 
 jobs:
@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest # a fresh GitHub-hosted VM for every run
     defaults:
       run:
-        working-directory: 08-deploy-vps/api # every `run:` step starts in this folder
+        working-directory: 09-monitoring/api # every `run:` step starts in this folder
     steps:
       - uses: actions/checkout@v4
 
@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: 08-deploy-vps/api/package-lock.json # uses: ignores working-directory
+          cache-dependency-path: 09-monitoring/api/package-lock.json # uses: ignores working-directory
 
       - run: npm ci
       - run: npm run lint
@@ -39,9 +39,9 @@ jobs:
       matrix: # the same steps run twice in parallel: once per image
         include:
           - name: devops-api
-            context: 08-deploy-vps/api
+            context: 09-monitoring/api
           - name: devops-web
-            context: 08-deploy-vps/web
+            context: 09-monitoring/web
     steps:
       - uses: actions/checkout@v4
 
@@ -77,7 +77,7 @@ jobs:
       packages: read
     defaults:
       run:
-        working-directory: 08-deploy-vps
+        working-directory: 09-monitoring
     env:
       API_IMAGE: ghcr.io/${{ github.repository_owner }}/devops-api:${{ github.sha }}
       WEB_IMAGE: ghcr.io/${{ github.repository_owner }}/devops-web:${{ github.sha }}
@@ -114,6 +114,13 @@ jobs:
           done
           echo "api or web never answered through nginx"; exit 1
 
+      - name: /metrics must NOT be public
+        # Prometheus scrapes api:3000 inside Docker; through nginx (the public door) it must be refused
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost/api/metrics)
+          echo "GET /api/metrics through nginx → $code"
+          [ "$code" = 403 ]
+
       - name: Show logs if something failed
         if: failure()
         run: docker compose ps -a && docker compose logs --tail=50
@@ -132,7 +139,7 @@ jobs:
     concurrency: production # two pushes close together → deploys run one after the other, never at once
     defaults:
       run:
-        working-directory: 08-deploy-vps
+        working-directory: 09-monitoring
     env:
       API_IMAGE: ghcr.io/${{ github.repository_owner }}/devops-api:${{ github.sha }}
       WEB_IMAGE: ghcr.io/${{ github.repository_owner }}/devops-web:${{ github.sha }}

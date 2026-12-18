@@ -143,6 +143,8 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - 🔨 Mini break-it 1 (`docker compose stop alertmanager`): ApiDown firing in Prometheus, nothing in Telegram → found "alertmanager was down" ✓ no hint. Why ✓: Prometheus only decides, Alertmanager delivers. Asked: how does it send only once? Prometheus re-sends the firing alert every ~15s; Alertmanager keeps a notification log (what it sent per group) and repeats only after `repeat_interval` (4h). The log is saved in `--storage.path` (volume `amdata`) → a restart doesn't re-send; without the volume it would.
 - 🔨 Mini break-it 2 (`docker network disconnect` alertmanager): firing, alertmanager Up, Telegram silent. First read alertmanager's logs (normal startup), asked for a hint → Prometheus logs: `lookup alertmanager on 127.0.0.11:53: no such host` → guessed "not on the same network" ✓, confirmed with `docker inspect ... .NetworkSettings.Networks` (R108 family, streak +1). Fix: `up -d --force-recreate alertmanager`. Lesson: when the receiver's logs are quiet, read the SENDER's logs.
 ### Step 7
+- Predict ✓: "Prometheus is the main source" → NONE of my alerts fires; Prometheus evaluates the rules, so it can't report its own death. Fix exists (not built): a Watchdog alert that always fires → an external dead-man's switch (e.g. Healthchecks.io) pings me when it STOPS arriving, or a second Prometheus watching the first.
+- Claude wrote: `location ^~ /api/metrics { deny all; }` in all 3 nginx configs, Prometheus retention 15d / 2GB, `ci.yml` → `09-monitoring/` + a smoke step "/api/metrics through nginx = 403".
 ### Step 8
 ### Step 9
 ### Step 10

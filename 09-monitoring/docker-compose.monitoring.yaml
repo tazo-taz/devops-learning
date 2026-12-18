@@ -5,6 +5,8 @@ services:
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d # delete metrics older than 15 days...
+      - --storage.tsdb.retention.size=2GB # ...or the oldest once the data passes 2 GB, so the disk never fills (project 8)
     ports:
       - "127.0.0.1:9090:9090" # UI only from this machine (a plain 9090:9090 would skip ufw, R85)
     volumes:
