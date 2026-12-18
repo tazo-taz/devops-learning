@@ -1,0 +1,25 @@
+# Alertmanager: receives firing alerts from Prometheus, groups them, stops repeats, sends them.
+route:
+  receiver: telegram
+  group_by: [alertname] # one message per alert name, not one per instance
+  group_wait: 10s # wait a bit after the first alert so others of the group come in the same message
+  group_interval: 1m # a new alert in an already-sent group waits this long
+  repeat_interval: 4h # still firing? remind again after 4 h, not every minute
+
+receivers:
+  - name: telegram
+    telegram_configs:
+      - bot_token_file: /etc/alertmanager/telegram_token # the secret stays in a git-ignored file
+        chat_id: 5224423360
+        send_resolved: true # also send "resolved" when the alert stops
+        parse_mode: HTML
+        message: |
+          {{ if eq .Status "firing" }}🔥 FIRING{{ else }}✅ RESOLVED{{ end }}: {{ .CommonLabels.alertname }}
+          {{ range .Alerts }}{{ .Annotations.summary }}
+          {{ .Annotations.description }}
+          {{ end }}
+        http_config:
+          # corporate network: api.telegram.org only through the proxy, which re-signs HTTPS with the MIA CA
+          proxy_url: http://proxy.mia.gov.ge:3128
+          tls_config:
+            ca_file: /etc/mia-ca.crt

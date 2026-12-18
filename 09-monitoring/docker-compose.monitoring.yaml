@@ -8,8 +8,22 @@ services:
     ports:
       - "127.0.0.1:9090:9090" # UI only from this machine (a plain 9090:9090 would skip ufw, R85)
     volumes:
-      - ./prometheus:/etc/prometheus:ro # the config, from git
+      - ./prometheus:/etc/prometheus:ro # the config + alert rules, from git
       - promdata:/prometheus # the stored metrics survive a recreate
+    restart: unless-stopped
+
+  # receives firing alerts from Prometheus and sends them to Telegram
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093" # UI only from this machine
+    volumes:
+      - ./alertmanager:/etc/alertmanager:ro # config + the git-ignored token file
+      - /usr/local/share/ca-certificates/MIA-ROOT-CA.crt:/etc/mia-ca.crt:ro # the proxy's CA (only on this network)
+      - amdata:/alertmanager # silences + "already sent" state survive a recreate
     restart: unless-stopped
 
   # translates Postgres' own statistics (connections, DB size, locks) into /metrics on port 9187
@@ -74,5 +88,6 @@ services:
 
 volumes:
   promdata:
+  amdata:
   grafanadata:
   lokidata:

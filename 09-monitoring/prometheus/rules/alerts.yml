@@ -1,0 +1,41 @@
+# Alert rules: Prometheus checks each `expr` every evaluation_interval.
+# expr returns something → PENDING; still true after `for:` → FIRING → sent to Alertmanager.
+groups:
+  - name: app
+    rules:
+      # NOT `up{job="api"} == 0`: the api target comes from a DNS lookup of `api`.
+      # Stopped container → no DNS answer → no target → no `up` series at all,
+      # and `== 0` on nothing returns nothing → the alert would never fire.
+      # absent(... == 1) = "there is NO api target that is up": covers both 0 and missing.
+      - alert: ApiDown
+        expr: absent(up{job="api"} == 1)
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API is down"
+          description: "No api instance answered Prometheus for 1 minute."
+
+      # more than 5% of requests answered with a 5xx, over the last 5 minutes
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(http_requests_total[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API error rate high"
+          description: "{{ $value | humanizePercentage }} of api requests are 5xx."
+
+      # less than 10% free on the host's root filesystem
+      - alert: DiskAlmostFull
+        expr: |
+          node_filesystem_avail_bytes{mountpoint="/", fstype!~"tmpfs|overlay"}
+            / node_filesystem_size_bytes{mountpoint="/", fstype!~"tmpfs|overlay"} < 0.10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disk almost full"
+          description: "Only {{ $value | humanizePercentage }} free on /."

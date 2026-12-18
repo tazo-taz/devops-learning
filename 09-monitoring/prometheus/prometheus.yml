@@ -1,5 +1,16 @@
 global:
   scrape_interval: 15s # how often Prometheus calls every target
+  evaluation_interval: 15s # how often the alert rules are checked
+
+# the alert rules (what counts as a problem)
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+# where FIRING alerts are sent. Prometheus only decides; Alertmanager delivers.
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
 
 scrape_configs:
   # Prometheus watching itself
