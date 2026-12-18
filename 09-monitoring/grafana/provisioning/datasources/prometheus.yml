@@ -6,5 +6,5 @@ datasources:
     uid: prometheus # fixed id, so the dashboard JSON can point at it on any machine
     type: prometheus
     access: proxy # the Grafana SERVER calls Prometheus (inside the Docker network), not my browser
-    url: http://prometheus:9090
+    url: http://prometheus:9091
     isDefault: true
