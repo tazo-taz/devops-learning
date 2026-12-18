@@ -80,9 +80,9 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - Loop: symptom → look (Targets page + last error, Grafana query inspector, Prometheus Alerts page, Alertmanager UI + logs) → guess → test → fix → explain.
 - [x] ✅ Checkpoint: all three found and explained.
 
-## Step 9 — Explain-it run
+## Step 9 — Explain-it run ✔
 - Walk through the whole path: api counts → `/metrics` → Prometheus scrape → PromQL → Grafana panel; container stdout → Alloy → Loki → Explore; rule → pending → firing → Alertmanager → Telegram. For each part say WHAT it does, WHY it's there, WHAT breaks without it. Plus 2–3 "what would you reach for when X?" questions. Lookups are fine.
-- [ ] ✅ Checkpoint: every part explained; only wrong ideas / unknown features → `REVIEW.md`.
+- [x] ✅ Checkpoint: every part explained; only wrong ideas / unknown features → `REVIEW.md`.
 
 ## Step 10 — Cleanup + cheat sheet
 - Stop the stack, remove volumes I don't need, revoke the Telegram bot token if unused. `CHEATSHEET.md` as questions; I answer, Claude puts 💡 suggestions in the file.
@@ -153,6 +153,11 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - Break 2 (Grafana's Prometheus data source → `prometheus:9091`): every metric panel empty, Prometheus UI fine, Loki fine → asked how to check Grafana↔Prometheus, found "9091" in Connections → Data sources ✓. Why ✗ "idk" → explained: walk the chain Prometheus → data source → panel; Prometheus OK + Grafana OK (Loki works) → only the link between them is left. Also: error% and p95 panels are EMPTY with zero traffic (no 5xx series, no requests in the window) — not a bug.
 - Break 3 (ApiDown expr → `up{job="api"} == 0`): api stopped, no Telegram. Asked "where is api in the targets?" (good clue: GONE, not DOWN), `up{job="api"}` = "no data", found the line but read it as "job api and up is 0" and couldn't give the fix ✗ (R113). Fix: `absent(up{job="api"} == 1)`.
 ### Step 9
+- Part 1 (metrics): metrics.ts/controller/scrape config/exporters/Grafana mostly ✓; exporters "translate into what Prometheus reads, scraped like /api/metrics" ✓. Said metrics.ts "initializes Prometheus" (no: prom-client inside the api; Prometheus is its own container). Kept calling metrics "logs" and skipped "what's the difference" twice (R111 again) → explained: /metrics = current NUMBERS (one running total per label combo, never a list of requests); log = one text line per event. "/metrics deleted → what on Targets?" skipped → api DOWN, "server returned HTTP status 404"; request panels empty; logs fine (Loki reads stdout ✓).
+- Part 2 (logs) ✓: middleware → stdout → Alloy (docker.sock: lists containers + reads stdout) → Loki (indexes only the labels we choose) → Grafana. `| json` explained (parses fields → numeric compare; `|=` is grep).
+- Part 3 (alerts): Alertmanager config ✓, proxy ✓. Mistake ✗ (R114): "Alertmanager decides the states" → no: PROMETHEUS reads `alerts.yml`, evaluates `expr` + `for:` (inactive → pending → firing); Alertmanager only groups/dedups/sends. Didn't know the `alerting:` block (= where Prometheus sends firing alerts; without it alerts fire in Prometheus' UI only). `ca_file` = trust the MIA CA the proxy re-signs with; on a normal VPS drop both.
+- Reach-for: slow but 0% errors → p95 ✓; failed requests of one user yesterday → logs in Grafana (Loki), time range + search ✓ (query: `{service="api"} | json | status >= 400 |= "<id>"`; our logger doesn't write user ids yet); 3 AM disk alert, mute 2 h without editing rules → "idk" ✗ (R115): Alertmanager **silence** (UI :9093 → New silence, matcher `alertname="DiskAlmostFull"`, duration 2h; or `amtool silence add`).
+- Checkpoint ✓ (2026-12-18): all three pipelines walked through.
 ### Step 10
 
 ---
