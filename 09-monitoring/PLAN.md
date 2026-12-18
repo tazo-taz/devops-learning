@@ -60,13 +60,13 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - [x] ✅ Checkpoint: I trigger a 500 and find its log line in Grafana by label + text. Why: why few labels (service) and NOT a label per user id?
 - 🔨 Mini break-it: no NEW api lines in Loki, old ones still there → alloy stopped. ✔ (no hint)
 
-## Step 6 — Alert to Telegram
+## Step 6 — Alert to Telegram ✔
 - Concept: an alert rule = a PromQL expression + `for:` (how long it must be true, to skip blips). Prometheus only FIRES alerts; **Alertmanager** groups them, stops repeats, and sends them (Telegram, Slack, email). States: inactive → pending → firing → resolved. Alert on symptoms users feel (down, error rate, disk almost full), not on every number.
 - 🤔 Predict: the rule is `up{job="api"} == 0` with `for: 1m`, scrape every 15s. I stop the api for 30 seconds. Does Telegram get a message?
 - Telegram bot (BotFather) + chat id, `alertmanager` + config (token from a file, never in git; proxy), rules file: ApiDown, HighErrorRate, DiskAlmostFull. Stop the api and wait.
-- [ ] ✅ Checkpoint: "API is down" arrives in Telegram, and "resolved" after the api is back. Why: what is `for:` protecting me from, and what does it cost?
-- 🔨 Mini break-it:
-- 🔨 Mini break-it:
+- [x] ✅ Checkpoint: "API is down" arrives in Telegram, and "resolved" after the api is back. Why: what is `for:` protecting me from, and what does it cost?
+- 🔨 Mini break-it: ApiDown firing, Telegram silent → alertmanager stopped. ✔ (no hint)
+- 🔨 Mini break-it: firing, Telegram silent, alertmanager Up → off the network. ✔ (1 hint: read the sender's logs)
 
 ## Step 7 — Keep it private + CI
 - Concept: `/metrics`, Prometheus and Grafana show internals (routes, versions, load) and Prometheus has no login → never public (R37, R85). nginx blocks `/api/metrics` from outside, monitoring ports bound to `127.0.0.1` or not published, Grafana admin password from `.env`. Retention (`--storage.tsdb.retention.time`) so the disk doesn't fill up (project 8, disk full). Monitoring the monitoring: who tells me Prometheus is down?
@@ -135,6 +135,13 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - Mistake: break-it why ✗ (R111): "if lost they won't be connected to prom" → logs never go to Prometheus (two separate pipelines, only Grafana reads both). Checked in Loki: a steady 288 lines/min straight through the Alloy restart, no gap. Docker keeps the stdout on disk, Alloy continues from its saved position.
 ### Step 6
 - Mistake: Predict ✗ (R112): "api down 30 s, `for: 1m` → Telegram gets it". No: true → PENDING; must stay true the whole 1 min to FIRE. Back after 30 s → inactive, nothing sent. Also asked what `up{job="api"} == 0` is: a PromQL condition on the `up` metric (Prometheus makes it itself: 1 = scrape ok, 0 = failed), not a log check.
+- Claude wrote: `prometheus/rules/alerts.yml` (ApiDown, HighErrorRate, DiskAlmostFull), `rule_files` + `alerting` in `prometheus.yml`, `alertmanager/alertmanager.yml` (Telegram, `bot_token_file`, `send_resolved`, proxy + MIA CA), `alertmanager` service. Token + CA copy git-ignored.
+- Lesson: "No rules found" after `up -d`: Prometheus reads its config only at START; `up -d` doesn't recreate an unchanged service → `restart prometheus` (or `kill -HUP`).
+- Lesson (Claude's bug): CA mounted from `/usr/local/share/...` → "is a directory": Docker Desktop's VM can't see that host path and mounts an empty dir instead. Fix: copy the CA next to the config.
+- Lesson: why `absent(up{job="api"} == 1)` and not `up{job="api"} == 0`: didn't know (new idea). The api target comes from DNS; stopped container → no DNS answer → target gone → NO `up` series at all → `== 0` returns nothing → never fires. An alert must also fire when the data is MISSING.
+- Checkpoint ✓ (2026-12-18): api stopped → ApiDown pending → firing → 🔥 in Telegram; api started → ✅ RESOLVED. Why: protects ✓ ("it can restart by itself, 1 min down = a real issue"); cost ✗ "idk" (R112 again): every real outage is reported at least `for:` late (down at 10:00 → message ~10:01+, plus scrape + group_wait). Too long `for:` = slow alerts; too short = noise people learn to ignore.
+- 🔨 Mini break-it 1 (`docker compose stop alertmanager`): ApiDown firing in Prometheus, nothing in Telegram → found "alertmanager was down" ✓ no hint. Why ✓: Prometheus only decides, Alertmanager delivers. Asked: how does it send only once? Prometheus re-sends the firing alert every ~15s; Alertmanager keeps a notification log (what it sent per group) and repeats only after `repeat_interval` (4h). The log is saved in `--storage.path` (volume `amdata`) → a restart doesn't re-send; without the volume it would.
+- 🔨 Mini break-it 2 (`docker network disconnect` alertmanager): firing, alertmanager Up, Telegram silent. First read alertmanager's logs (normal startup), asked for a hint → Prometheus logs: `lookup alertmanager on 127.0.0.11:53: no such host` → guessed "not on the same network" ✓, confirmed with `docker inspect ... .NetworkSettings.Networks` (R108 family, streak +1). Fix: `up -d --force-recreate alertmanager`. Lesson: when the receiver's logs are quiet, read the SENDER's logs.
 ### Step 7
 ### Step 8
 ### Step 9

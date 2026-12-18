@@ -22,4 +22,4 @@ receivers:
           # corporate network: api.telegram.org only through the proxy, which re-signs HTTPS with the MIA CA
           proxy_url: http://proxy.mia.gov.ge:3128
           tls_config:
-            ca_file: /etc/mia-ca.crt
+            ca_file: /etc/alertmanager/mia-ca.crt # a copy of /usr/local/share/ca-certificates/MIA-ROOT-CA.crt (git-ignored)

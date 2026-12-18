@@ -21,8 +21,7 @@ services:
     ports:
       - "127.0.0.1:9093:9093" # UI only from this machine
     volumes:
-      - ./alertmanager:/etc/alertmanager:ro # config + the git-ignored token file
-      - /usr/local/share/ca-certificates/MIA-ROOT-CA.crt:/etc/mia-ca.crt:ro # the proxy's CA (only on this network)
+      - ./alertmanager:/etc/alertmanager:ro # config + the git-ignored token file and MIA CA copy
       - amdata:/alertmanager # silences + "already sent" state survive a recreate
     restart: unless-stopped
 
