@@ -150,6 +150,7 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 ### Step 8
 - Break 1 (node target → port 9101 in `prometheus.yml`): CPU panel empty → found "different port for node exporter" ✓, but via the editor's git diff (the change showed). User asked: commit file breaks so the diff doesn't give them away. Tool path: Targets page → `node` DOWN, endpoint `node-exporter:9101`, error "connection refused" → `docker compose ps` / `logs node-exporter` show it listens on 9100 → the scrape config points at the wrong port.
 - Break 1 why ✓: CPU comes only from node-exporter; requests/errors come from the api's `/metrics`, DB connections from postgres-exporter → each panel depends on its own target.
+- Break 2 (Grafana's Prometheus data source → `prometheus:9091`): every metric panel empty, Prometheus UI fine, Loki fine → asked how to check Grafana↔Prometheus, found "9091" in Connections → Data sources ✓. Why ✗ "idk" → explained: walk the chain Prometheus → data source → panel; Prometheus OK + Grafana OK (Loki works) → only the link between them is left. Also: error% and p95 panels are EMPTY with zero traffic (no 5xx series, no requests in the window) — not a bug.
 ### Step 9
 ### Step 10
 
