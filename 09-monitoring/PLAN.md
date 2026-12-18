@@ -134,6 +134,7 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - 🔨 Mini break-it (`docker compose stop alloy`): went straight to `compose ps` → "alloy is exited" ✓ no hint (the order learned in Step 4's break-it: is it running → logs → network).
 - Mistake: break-it why ✗ (R111): "if lost they won't be connected to prom" → logs never go to Prometheus (two separate pipelines, only Grafana reads both). Checked in Loki: a steady 288 lines/min straight through the Alloy restart, no gap. Docker keeps the stdout on disk, Alloy continues from its saved position.
 ### Step 6
+- Mistake: Predict ✗ (R112): "api down 30 s, `for: 1m` → Telegram gets it". No: true → PENDING; must stay true the whole 1 min to FIRE. Back after 30 s → inactive, nothing sent. Also asked what `up{job="api"} == 0` is: a PromQL condition on the `up` metric (Prometheus makes it itself: 1 = scrape ok, 0 = failed), not a log check.
 ### Step 7
 ### Step 8
 ### Step 9
