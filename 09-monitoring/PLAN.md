@@ -5,7 +5,7 @@
 **Done when:**
 - [x] a Grafana dashboard shows requests per second, errors, CPU, and DB connections
 - [x] the api's container logs are searchable in Grafana (Loki)
-- [ ] stopping the api sends an "API is down" message to Telegram, and a "resolved" one when it's back
+- [x] stopping the api sends an "API is down" message to Telegram, and a "resolved" one when it's back
 
 > From project 8: the stack runs on a server with HTTPS, CI deploys it, backups run from cron. But every problem so far was found BY HAND: `docker compose logs`, `ps`, `df -h`, after someone noticed the site was down.
 > Problem now: the system should tell US first. What is it doing right now (metrics), what did it say (logs), and who gets woken up (alerts)?
@@ -84,9 +84,9 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - Walk through the whole path: api counts → `/metrics` → Prometheus scrape → PromQL → Grafana panel; container stdout → Alloy → Loki → Explore; rule → pending → firing → Alertmanager → Telegram. For each part say WHAT it does, WHY it's there, WHAT breaks without it. Plus 2–3 "what would you reach for when X?" questions. Lookups are fine.
 - [x] ✅ Checkpoint: every part explained; only wrong ideas / unknown features → `REVIEW.md`.
 
-## Step 10 — Cleanup + cheat sheet
+## Step 10 — Cleanup + cheat sheet ✔
 - Stop the stack, remove volumes I don't need, revoke the Telegram bot token if unused. `CHEATSHEET.md` as questions; I answer, Claude puts 💡 suggestions in the file.
-- [ ] ✅ Checkpoint: "Done when" boxes ticked, Summary written, ROADMAP row updated.
+- [x] ✅ Checkpoint: "Done when" boxes ticked, Summary written, ROADMAP row updated.
 
 ---
 
@@ -160,7 +160,20 @@ Every step ends with 🔨 mini break-it(s): Claude quietly breaks one thing and 
 - Checkpoint ✓ (2026-12-18): all three pipelines walked through.
 ### Step 10
 
+- Cheat sheet checked (2026-12-18, user tired → Claude wrote the answers as `> 💡 Answer:` lines): 2 ✓ (Q3, Q15), 18 needed work + empty commands table. REVIEW: R32, R34, R38, R39, R84, R105, R107, R109–R115 reset/noted; new R116–R120.
+
 ---
 
 ## Summary
-(written at the end)
+Finished 2026-12-18. The stack from project 8 now tells us first, instead of us finding problems by hand with `logs` / `ps` / `df -h`. All of it runs locally with Docker Compose (`docker-compose.monitoring.yaml` on top of the app's files).
+- **Metrics:** the api counts requests and their duration with `prom-client` (labels = method, route PATTERN, status) and shows them on `/metrics`. Prometheus PULLS every 15s: the api (found by DNS, one target per copy), `postgres-exporter` (own read-only `pg_monitor` user) and `node-exporter` (host CPU, RAM, disk). Retention 15d / 2GB.
+- **Dashboard:** Grafana, provisioned from git: requests/s, error %, p95 latency, CPU, RAM, DB connections. Grafana only draws, it stores no metrics.
+- **Logs:** the api writes one JSON line per request to stdout; Alloy reads every container's stdout through the Docker socket, labels it (`service`, `container`) and pushes to Loki; searched in Explore with LogQL (`|=` = grep, `| json` = real fields).
+- **Alerts:** Prometheus evaluates `ApiDown` (`absent(up{job="api"} == 1)`, 1m), `HighErrorRate` (5xx > 5%, 2m) and `DiskAlmostFull` (< 10%, 5m) and pushes firing ones to Alertmanager, which groups, dedups and sends them (and "resolved") to Telegram through the corporate proxy. Token in a git-ignored file.
+- **Private:** nginx returns 403 for `/api/metrics`; Prometheus, Grafana and Alertmanager listen on `127.0.0.1` only; CI (`ci-09`) checks the 403 in its smoke test.
+
+Biggest lessons: metrics = numbers over time, logs = one line per event, two separate pipelines that only meet in Grafana; Docker only sees stdout; few labels, never one per user; `for:` trades noise for delay; a stopped api is a MISSING series, not 0, so alert with `absent()`; Prometheus decides, Alertmanager delivers, and nobody tells you when Prometheus itself dies; "no such host" = network/DNS, "connection refused" = nothing listening on that port; when the receiver is silent, read the sender's logs.
+
+Weak spots → REVIEW: R105–R115 (counter reset, pull/`up`, exporter login, off-network, stdout only, cardinality, metrics vs logs (3×), `for:`, missing series, who evaluates rules, silences).
+
+**Next topic suggestion:** project 10 splits the app into a few services and runs them on Kubernetes (local cluster: kind/k3d/minikube). Much of this project maps 1:1: liveness/readiness probes instead of healthchecks, Services + DNS instead of compose networking, and the same Prometheus/Grafana/Loki stack (kube-prometheus-stack) with pods found by service discovery, which is exactly the "targets come and go" lesson from `absent()`.
