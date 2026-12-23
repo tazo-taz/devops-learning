@@ -48,7 +48,7 @@
 - Concept: **ConfigMap** (plain settings) + **Secret** → env vars in the pod. **Service** (ClusterIP) = one stable name + IP in front of changing pods; cluster DNS `users.default.svc.cluster.local` (= compose service names). **Probes**: readiness = "send me traffic?" (fails → removed from the Service), liveness = "am I stuck?" (fails → container restarted), startup. Migrations as a **Job** (= compose `migrate` one-shot).
 - 🤔 Predict: readiness probe on `/health` (which runs `SELECT 1`). Postgres goes down. Does Kubernetes restart the users pods? What happens to traffic?
 - Claude writes ConfigMap, Service, probes, migrate Job. `kubectl port-forward svc/users` + `curl`. `kubectl get endpoints` (EndpointSlices).
-- [ ] ✅ Checkpoint: `curl` through the Service creates and lists users. Why: readiness vs liveness on the same `/health`, what's the danger?
+- [x] ✅ Checkpoint: `curl` through the Service creates and lists users. Why: readiness vs liveness on the same `/health`, what's the danger?
 - 🔨 Mini break-it (×2)
 
 ## Step 5 — orders service + RabbitMQ
@@ -117,6 +117,13 @@
 - Mistake (half right): why not a Deployment with `replicas: 2` + one PVC? Said "load balanced between two DBs → inconsistent". That is the case with SEPARATE disks. With one PVC both servers write to the SAME data folder → corrupted files. (R122)
 - A StatefulSet with `replicas: 2` does NOT copy data either: two separate empty databases. Replication must be set up in Postgres (or by an operator).
 ### Step 4
+- Mistake: predict: "yes, pods are restarted" when only readiness fails. Readiness never restarts: pod stays `Running` but `0/1`, and leaves the Service. Only liveness restarts. Postgres down → all pods not ready → Service has no pods to send to → connection refused. (R123)
+- Liveness uses `/whoami` (no DB). Redis is not in the cluster: the api falls back to Postgres, logs show Redis connection errors.
+- Seen live: Postgres scaled to 0 → both users pods `0/1 Running`, RESTARTS 0; Postgres back → `1/1` by themselves.
+- `get endpointslices` still LISTS the IPs of not-ready pods; each has a `ready: true/false` condition and the Service sends traffic only to the ready ones. See it: `kubectl get endpointslices -l kubernetes.io/service-name=users -o yaml | grep -A1 conditions`.
+- Probes ≠ unit tests: unit tests run in CI before deploy, no DB; probes run every few seconds against the live pod, for its whole life.
+- `kubectl port-forward svc/...` picks ONE pod, no load balancing.
+- Mistake: checkpoint why (idk, explained): liveness on `/health` + Postgres down → kubelet restarts healthy users pods again and again (→ `CrashLoopBackOff`), Postgres is still down, and recovery takes longer. Liveness must check only the app itself, never a dependency. (R123)
 ### Step 5
 ### Step 6
 ### Step 7

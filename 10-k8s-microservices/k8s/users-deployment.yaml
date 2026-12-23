@@ -1,5 +1,4 @@
 # Deployment = "keep 2 copies of this pod running".
-# No database yet (Step 3): watch what the pods do without one.
 apiVersion: apps/v1          # which API group/version this object type lives in
 kind: Deployment
 metadata:
@@ -20,3 +19,15 @@ spec:
           imagePullPolicy: IfNotPresent  # use the loaded image, don't try to pull from Docker Hub
           ports:
             - containerPort: 3000        # documentation only (like EXPOSE)
+          envFrom:                       # every key becomes an env var
+            - configMapRef: { name: users-config }    # DB_HOST, DB_PORT
+            - secretRef: { name: postgres-secret }    # DB_USER, DB_PASSWORD, DB_NAME
+          readinessProbe:                # "can I take traffic?" fails → out of the Service, NOT restarted
+            httpGet: { path: /health, port: 3000 }    # runs SELECT 1
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:                 # "am I stuck?" fails 3x → container restarted
+            httpGet: { path: /whoami, port: 3000 }    # does not touch the DB
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3

@@ -1,0 +1,19 @@
+# Job = run a pod until it finishes successfully, then stop (compose `migrate`).
+# Same image as the api, only the command differs.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: users-migrate
+spec:
+  backoffLimit: 5            # failed (e.g. Postgres not up yet)? retry up to 5 times
+  template:
+    spec:
+      restartPolicy: Never   # each retry = a new pod, so the failed one's logs stay
+      containers:
+        - name: migrate
+          image: users:v1
+          imagePullPolicy: IfNotPresent
+          command: ["npm", "run", "migration:run"]
+          envFrom:
+            - configMapRef: { name: users-config }
+            - secretRef: { name: postgres-secret }

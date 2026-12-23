@@ -1,0 +1,12 @@
+# Service = one stable name + IP in front of the users pods.
+# Type is ClusterIP (the default): reachable only from INSIDE the cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: users                # DNS name inside the cluster: http://users
+spec:
+  selector:
+    app: users               # send traffic to READY pods with this label
+  ports:
+    - port: 80               # port of the Service
+      targetPort: 3000       # port the app listens on in the pod

@@ -1,0 +1,9 @@
+# Plain (non-secret) settings for the users api = compose `environment:`.
+# Passwords are NOT here: they come from the Secret `postgres-secret`.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: users-config
+data:
+  DB_HOST: postgres          # name of the Postgres Service (k8s/postgres.yaml)
+  DB_PORT: "5432"            # ConfigMap values must be strings → quotes
