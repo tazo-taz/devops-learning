@@ -1,0 +1,60 @@
+# Postgres for the cluster: a headless Service + a StatefulSet.
+# The password lives in a Secret named `postgres-secret`, created by a command
+# (kubectl create secret ...), NOT in this file, so it never lands in git.
+
+# --- Service: gives the pod a stable DNS name ---------------------------------
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  clusterIP: None          # "headless": no load-balancing IP, DNS points straight at the pod
+  selector:
+    app: postgres          # find pods labeled app=postgres
+  ports:
+    - port: 5432
+---
+# --- StatefulSet: pods with a fixed name + their own disk ----------------------
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres    # the headless Service above → pod DNS: postgres-0.postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16             # same version as projects 1–9
+          ports:
+            - containerPort: 5432
+          env:                           # compose `environment:`, values read from the Secret
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef: { name: postgres-secret, key: DB_USER }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: postgres-secret, key: DB_PASSWORD }
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef: { name: postgres-secret, key: DB_NAME }
+            - name: PGDATA                 # data in a subfolder of the disk (Postgres wants an empty folder)
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: pgdata                 # the disk from volumeClaimTemplates below
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:          # one PVC PER POD: postgres-0 gets "pgdata-postgres-0"
+    - metadata:
+        name: pgdata
+      spec:
+        accessModes: ["ReadWriteOnce"]   # one node can mount it read-write
+        resources:
+          requests:
+            storage: 1Gi

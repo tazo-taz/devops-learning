@@ -1,0 +1,22 @@
+# Deployment = "keep 2 copies of this pod running".
+# No database yet (Step 3): watch what the pods do without one.
+apiVersion: apps/v1          # which API group/version this object type lives in
+kind: Deployment
+metadata:
+  name: users                # name of the Deployment itself
+spec:
+  replicas: 2                # desired number of pods
+  selector:
+    matchLabels:
+      app: users             # "the pods I own are the ones labeled app=users"
+  template:                  # the pod blueprint (like one compose service)
+    metadata:
+      labels:
+        app: users           # must match the selector above
+    spec:
+      containers:
+        - name: users
+          image: users:v1                # built on the host, loaded with `minikube image load`
+          imagePullPolicy: IfNotPresent  # use the loaded image, don't try to pull from Docker Hub
+          ports:
+            - containerPort: 3000        # documentation only (like EXPOSE)
