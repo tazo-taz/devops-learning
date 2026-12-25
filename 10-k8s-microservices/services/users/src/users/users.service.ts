@@ -1,4 +1,4 @@
-import { ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Redis } from 'ioredis';
 import { QueryFailedError, Repository } from 'typeorm';
@@ -50,5 +50,11 @@ export class UsersService {
       .set(CACHE_KEY, JSON.stringify(users), 'EX', TTL_SECONDS)
       .catch(() => undefined);
     return { users, cache: 'MISS' };
+  }
+
+  async findOne(id: number): Promise<User> {
+    const user = await this.users.findOneBy({ id });
+    if (!user) throw new NotFoundException(`user ${id} not found`);
+    return user;
   }
 }

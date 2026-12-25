@@ -55,7 +55,7 @@
 - Concept: services talk two ways: **sync** HTTP (orders asks users "does user 5 exist?" through the Service name) and **async** messages (orders publishes `order.created` to a **queue**; whoever listens gets it later, even if it was down when the message was sent). RabbitMQ: exchange → queue → consumer, ack.
 - 🤔 Predict: orders publishes a message, but the notifications service isn't running yet. Where is the message?
 - Claude writes `services/orders` (POST/GET `/orders`, own table, HTTP check to users, publish to RabbitMQ) + `k8s/rabbitmq.yaml` + `k8s/orders.yaml`. RabbitMQ management UI via `port-forward`, watch the queue fill.
-- [ ] ✅ Checkpoint: an order is stored, the message sits in the queue. Why: why a queue between orders and notifications instead of an HTTP call?
+- [x] ✅ Checkpoint: an order is stored, the message sits in the queue. Why: why a queue between orders and notifications instead of an HTTP call?
 - 🔨 Mini break-it
 
 ## Step 6 — notifications consumer
@@ -125,6 +125,14 @@
 - `kubectl port-forward svc/...` picks ONE pod, no load balancing.
 - Mistake: checkpoint why (idk, explained): liveness on `/health` + Postgres down → kubelet restarts healthy users pods again and again (→ `CrashLoopBackOff`), Postgres is still down, and recovery takes longer. Liveness must check only the app itself, never a dependency. (R123)
 ### Step 5
+- Predict half right: `POST /orders` succeeds ✓. Mistake: "RabbitMQ doesn't save messages, so it's lost". The queue KEEPS a message until a consumer acks it. Ours also survives a RabbitMQ restart: durable queue + persistent message + a disk (PVC). Lost only if no queue exists to receive it, or RabbitMQ was down when orders tried to send. (R124)
+- users got `GET /users/:id` (image `users:v2`), because orders must ask "does user N exist?".
+- Shared database, separate tables; each service has its own migration history table (`orders_migrations`).
+- `CreateContainerConfigError` on `rabbitmq-0` and orders: `describe` → Events → `secret "rabbitmq-secret" not found`. Secrets are made by hand (`kubectl create secret generic ...`), not in git. After creating it the kubelet retried by itself, no restart.
+- Orders started before RabbitMQ had DNS: log `RabbitMQ not ready` ×2, then `connected` (retry loop in the publisher, no pod restart).
+- Seen live: 4 × `201` → 4 rows + 4 messages `Ready`; user 999 → `400`, no row, no message. Sync HTTP to users = needs the answer now; queue = nobody has to answer.
+- Checkpoint why ✓: the queue keeps messages until someone listens, so `POST /orders` works while notifications is down. With an HTTP call the order would fail (or the notification would be lost).
+- One RabbitMQ connection per app, one channel per publisher (channels are cheap, live inside the one TCP connection).
 ### Step 6
 ### Step 7
 ### Step 8

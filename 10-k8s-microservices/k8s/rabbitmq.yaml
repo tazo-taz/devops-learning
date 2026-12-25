@@ -1,0 +1,57 @@
+# RabbitMQ = the mailbox between services. Same shape as postgres.yaml:
+# headless Service + StatefulSet, because it stores data (waiting messages) on a disk.
+# Login comes from the Secret `rabbitmq-secret`, created by a command, NOT in git.
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+spec:
+  clusterIP: None
+  selector:
+    app: rabbitmq
+  ports:
+    - { name: amqp, port: 5672 }     # services send/receive messages here
+    - { name: ui, port: 15672 }      # management web page for humans
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rabbitmq
+spec:
+  serviceName: rabbitmq
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rabbitmq
+  template:
+    metadata:
+      labels:
+        app: rabbitmq
+    spec:
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:4-management-alpine   # "-management" = with the web UI
+          ports:
+            - containerPort: 5672
+            - containerPort: 15672
+          env:                                  # names differ from the Secret keys → one by one
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom:
+                secretKeyRef: { name: rabbitmq-secret, key: RABBITMQ_USER }
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom:
+                secretKeyRef: { name: rabbitmq-secret, key: RABBITMQ_PASSWORD }
+          readinessProbe:
+            tcpSocket: { port: 5672 }           # not HTTP: just "does the port accept a connection?"
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/rabbitmq      # queues + messages live here
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

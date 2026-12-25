@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: users
-          image: users:v1                # built on the host, loaded with `minikube image load`
+          image: users:v2                # built on the host, loaded with `minikube image load`
           imagePullPolicy: IfNotPresent  # use the loaded image, don't try to pull from Docker Hub
           ports:
             - containerPort: 3000        # documentation only (like EXPOSE)
