@@ -1,0 +1,35 @@
+# Redis = the cache for the users list (GET /users), same role as in projects 6–8.
+# A Deployment, NOT a StatefulSet: a cache holds nothing we must keep.
+# Pod dies → new empty Redis → the api refills it from Postgres on the next request.
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis                # the users api looks for the host name "redis"
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+spec:
+  replicas: 1                # one copy: two Redis pods would be two separate caches
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine          # same as projects 6–8
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            tcpSocket: { port: 6379 }    # "does the port accept a connection?"
+            periodSeconds: 5

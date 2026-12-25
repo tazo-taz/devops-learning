@@ -69,7 +69,7 @@
 - Concept: Service types: ClusterIP (inside only), NodePort, LoadBalancer. **Ingress** = HTTP routing rules (host/path → Service), done by an **Ingress controller** (ingress-nginx = the same nginx from project 6, configured by YAML). Without a controller an Ingress object does nothing.
 - 🤔 Predict: I apply an Ingress but never install a controller. What does `kubectl get ingress` show, and what does `curl` do?
 - `minikube addons enable ingress`, Claude writes `k8s/ingress.yaml` (`/users`, `/orders`), test with `curl` (`minikube ip` / `minikube tunnel`).
-- [ ] ✅ Checkpoint: both paths work through one address. Why: Ingress vs nginx container from project 6?
+- [x] ✅ Checkpoint: both paths work through one address. Why: Ingress vs nginx container from project 6?
 - 🔨 Mini break-it
 
 ## Step 8 — Scale, roll out, roll back
@@ -142,6 +142,11 @@
 - Ack after work = "at least once": never lost, but can arrive twice → the consumer's work should be safe to repeat (idempotent).
 - Checkpoint why ✓: work first, then ack. Doing the work twice is better than saying "done" for work that never happened (ack on arrival + crash = notification lost for good).
 ### Step 7
+- Ingress = only rules (path → Service); the Ingress controller (nginx pod, namespace `ingress-nginx`) reads them. Applied without a controller: `apply` succeeds, `ADDRESS` in `kubectl get ingress` stays empty, port 80 refuses. After `minikube addons enable ingress`: `ADDRESS 192.168.49.2`.
+- minikube runs inside Docker Desktop's VM → the node IP is not reachable from the PC. Test from inside: `minikube ssh -- curl -s localhost/users`.
+- `GET /users` took 7 s: no Redis in the cluster, the api waited for `ENOTFOUND redis` before falling back to Postgres. Added `k8s/redis.yaml` (Deployment, not StatefulSet: a cache has nothing to keep) → 0.002 s.
+- Real `ImagePullBackOff` on redis: node's pull through the proxy failed twice, third retry worked by itself. `ErrImagePull` = failed now, `ImagePullBackOff` = waiting before the next try. Lasting fix when the proxy blocks: `minikube image load redis:7-alpine`.
+- Checkpoint why ✓: nginx is built in as a cluster piece, set up with short YAML rules, routes by Service name. Added: the controller watches the cluster and rewrites its own nginx config when rules or pods change; in project 6 I wrote `nginx.conf` by hand.
 ### Step 8
 ### Step 9
 ### Step 10
