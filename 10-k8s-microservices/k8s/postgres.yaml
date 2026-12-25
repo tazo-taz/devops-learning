@@ -47,6 +47,9 @@ spec:
                 secretKeyRef: { name: postgres-secret, key: DB_NAME }
             - name: PGDATA                 # data in a subfolder of the disk (Postgres wants an empty folder)
               value: /var/lib/postgresql/data/pgdata
+          resources:                    # measured ~46 MB when idle
+            requests: { cpu: 100m, memory: 128Mi }   # needs at least this → used to place the pod
+            limits: { memory: 512Mi }                # more than this → OOMKilled + restart
           volumeMounts:
             - name: pgdata                 # the disk from volumeClaimTemplates below
               mountPath: /var/lib/postgresql/data

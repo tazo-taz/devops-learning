@@ -63,6 +63,9 @@ spec:
             - configMapRef: { name: orders-config }
             - secretRef: { name: postgres-secret }    # DB login
             - secretRef: { name: rabbitmq-secret }    # RabbitMQ login
+          resources:                    # measured ~40–65 MB when idle
+            requests: { cpu: 50m, memory: 96Mi }   # needs at least this → used to place the pod
+            limits: { memory: 256Mi }                # more than this → OOMKilled + restart
           readinessProbe:
             httpGet: { path: /health, port: 3000 }    # checks the DB
             periodSeconds: 5

@@ -30,6 +30,9 @@ spec:
           image: redis:7-alpine          # same as projects 6–8
           ports:
             - containerPort: 6379
+          resources:                    # measured ~4 MB (tiny cache)
+            requests: { cpu: 25m, memory: 16Mi }   # needs at least this → used to place the pod
+            limits: { memory: 64Mi }                # more than this → OOMKilled + restart
           readinessProbe:
             tcpSocket: { port: 6379 }    # "does the port accept a connection?"
             periodSeconds: 5

@@ -41,6 +41,9 @@ spec:
             - name: RABBITMQ_DEFAULT_PASS
               valueFrom:
                 secretKeyRef: { name: rabbitmq-secret, key: RABBITMQ_PASSWORD }
+          resources:                    # measured ~165 MB when idle
+            requests: { cpu: 100m, memory: 256Mi }   # needs at least this → used to place the pod
+            limits: { memory: 512Mi }                # more than this → OOMKilled + restart
           readinessProbe:
             tcpSocket: { port: 5672 }           # not HTTP: just "does the port accept a connection?"
             periodSeconds: 5

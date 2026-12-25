@@ -32,6 +32,9 @@ spec:
           envFrom:
             - configMapRef: { name: notifications-config }
             - secretRef: { name: rabbitmq-secret }    # RabbitMQ login
+          resources:                    # measured ~40–65 MB when idle
+            requests: { cpu: 50m, memory: 96Mi }   # needs at least this → used to place the pod
+            limits: { memory: 256Mi }                # more than this → OOMKilled + restart
           readinessProbe:
             httpGet: { path: /health, port: 3000 }    # "am I connected to RabbitMQ?"
             periodSeconds: 5
