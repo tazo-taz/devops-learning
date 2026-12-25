@@ -44,7 +44,7 @@ kind: Deployment
 metadata:
   name: orders
 spec:
-  replicas: 1                    # scaled to 3 in Step 8
+  replicas: 3                    # scaled to 3 in Step 8
   selector:
     matchLabels:
       app: orders

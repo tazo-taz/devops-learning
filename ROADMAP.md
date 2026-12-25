@@ -16,6 +16,7 @@ Each project builds on the one before. All use **NestJS + PostgreSQL**, so in th
 | 8  | Deploy to a real server              | → Mid        | `08-deploy-vps/`        | ✅ 2026-11-27 |
 | 9  | Monitoring and logging               | → Mid        | `09-monitoring/`        | ✅ 2026-12-18 |
 | 10 | Microservices + Kubernetes           | → Mid        | `10-k8s-microservices/` | ⏳ next       |
+| 11 | GitOps: CI/CD for Kubernetes (Argo CD) | → Mid      | `11-gitops-argocd/`     |               |
 
 Folder names are planned; create each when the project starts.
 
@@ -91,6 +92,12 @@ Split your app into 2 or 3 NestJS services (for example users, orders, notificat
 - **You learn:** the basics of Kubernetes, which most DevOps jobs ask for.
 - **Done when:** `kubectl get pods` shows everything running and you can scale with one command.
 - **Break it:** `CrashLoopBackOff`, `ImagePullBackOff`, a Service selector that matches no pods, a missing Secret.
+
+### 11. GitOps: CI/CD for Kubernetes (Argo CD)
+Added 2026-12-25 (my own request during project 10). Take the three services from project 10 and deploy them the way teams really do: GitHub Actions builds and tests each image, pushes it to a registry (GHCR) and writes the new image tag into the YAML in git. Argo CD runs inside minikube, watches the repo and applies whatever git says. No more `kubectl apply` by hand.
+- **You learn:** GitOps (git = the truth, the cluster follows), Argo CD (sync, drift, self-heal, rollback by `git revert`), image registries and pull secrets, Kustomize or Helm basics.
+- **Done when:** pushing a code change to main ends with new pods running in the cluster, without me running `kubectl` or `docker`.
+- **Break it:** someone changes the cluster by hand (drift), a bad image tag in git, Argo CD "OutOfSync" that never syncs, a missing registry pull secret.
 
 ---
 

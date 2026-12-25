@@ -76,7 +76,7 @@
 - Concept: `kubectl scale deployment orders --replicas=3`; the Service spreads traffic. **Rolling update**: new pods start, become Ready, old ones stop (`maxSurge`/`maxUnavailable`). `kubectl rollout status/history/undo`. Resource **requests/limits** (OOMKilled). Self-healing.
 - 🤔 Predict: I roll out an image tag that doesn't exist, with 3 replicas running. Does the app go down?
 - Scale to 3, show which pod answers (`/whoami`), roll out v2, break a rollout, `rollout undo`.
-- [ ] ✅ Checkpoint: scaled with one command, a bad rollout undone without downtime. Why: why does readiness matter for a zero-downtime rollout?
+- [x] ✅ Checkpoint: scaled with one command, a bad rollout undone without downtime. Why: why does readiness matter for a zero-downtime rollout?
 - 🔨 Mini break-it (×2)
 
 ## Step 9 — Break it
@@ -148,6 +148,10 @@
 - Real `ImagePullBackOff` on redis: node's pull through the proxy failed twice, third retry worked by itself. `ErrImagePull` = failed now, `ImagePullBackOff` = waiting before the next try. Lasting fix when the proxy blocks: `minikube image load redis:7-alpine`.
 - Checkpoint why ✓: nginx is built in as a cluster piece, set up with short YAML rules, routes by Service name. Added: the controller watches the cluster and rewrites its own nginx config when rules or pods change; in project 6 I wrote `nginx.conf` by hand.
 ### Step 8
+- `kubectl scale deploy orders --replicas=3`: 3 pods, logs with `--prefix` show all three answering. But it only changes the live cluster (drift): the next `kubectl apply -f k8s/orders.yaml` put it back to 1. Proper way: `replicas: 3` in the YAML + `apply`.
+- Predict ✓: rollout to `orders:v99` (does not exist) → one new pod in `ImagePullBackOff`, the three `v1` pods untouched, `curl` still 200. The rollout is stuck, not broken: old pods are only stopped after a new one is Ready.
+- `kubectl rollout undo deploy/orders` → broken pod gone, same three old pods. The warning about `last-applied-configuration` = undo changes the cluster, not my file; afterwards fix the tag in YAML and `apply`.
+- Mistake: checkpoint why, "readiness so we don't have compile errors". Readiness has nothing to do with building: it is how the rollout knows a new pod can take traffic. No readiness probe → pod counts as Ready the moment the container starts → old pods are stopped while new ones still boot → requests fail for those seconds. (R123)
 ### Step 9
 ### Step 10
 ### Step 11

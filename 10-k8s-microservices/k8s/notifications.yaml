@@ -7,7 +7,7 @@ metadata:
   name: notifications-config
 data:
   RABBITMQ_HOST: rabbitmq        # name of the RabbitMQ Service
-  WORK_MS: "20000"                # pretend each notification takes this long (ms)
+  WORK_MS: "1000"                 # pretend each notification takes this long (ms)
 ---
 apiVersion: apps/v1
 kind: Deployment
