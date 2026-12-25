@@ -1,0 +1,43 @@
+# The notifications worker: reads the `order.created` queue.
+# No Service: nobody calls it. It only makes OUTGOING connections (to RabbitMQ).
+# No migrate Job and no DB login either: it stores nothing.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: notifications-config
+data:
+  RABBITMQ_HOST: rabbitmq        # name of the RabbitMQ Service
+  WORK_MS: "20000"                # pretend each notification takes this long (ms)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifications
+spec:
+  replicas: 2                    # two consumers on one queue: RabbitMQ splits the messages
+  selector:
+    matchLabels:
+      app: notifications
+  template:
+    metadata:
+      labels:
+        app: notifications
+    spec:
+      containers:
+        - name: notifications
+          image: notifications:v3
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000              # only for the probes below
+          envFrom:
+            - configMapRef: { name: notifications-config }
+            - secretRef: { name: rabbitmq-secret }    # RabbitMQ login
+          readinessProbe:
+            httpGet: { path: /health, port: 3000 }    # "am I connected to RabbitMQ?"
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: { path: /live, port: 3000 }      # only "does the app answer?"
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3

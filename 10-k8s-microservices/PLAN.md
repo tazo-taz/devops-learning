@@ -62,7 +62,7 @@
 - Concept: a worker with no HTTP traffic still needs a probe; consumers scale by adding copies (RabbitMQ round-robins messages between them); ack after the work is done (crash before ack → message comes back).
 - 🤔 Predict: the queue holds 10 messages and I start notifications with 2 replicas. Who gets which message?
 - Claude writes `services/notifications` + `k8s/notifications.yaml`. Create orders, read `kubectl logs -l app=notifications -f`.
-- [ ] ✅ Checkpoint: the full flow users → orders → RabbitMQ → notifications works. Why: what happens to an order's message if notifications crashes halfway?
+- [x] ✅ Checkpoint: the full flow users → orders → RabbitMQ → notifications works. Why: what happens to an order's message if notifications crashes halfway?
 - 🔨 Mini break-it
 
 ## Step 7 — Ingress: one door from outside
@@ -134,6 +134,13 @@
 - Checkpoint why ✓: the queue keeps messages until someone listens, so `POST /orders` works while notifications is down. With an HTTP call the order would fail (or the notification would be lost).
 - One RabbitMQ connection per app, one channel per publisher (channels are cheap, live inside the one TCP connection).
 ### Step 6
+- Predict ✓: a delivered message turns `Unacked` and is hidden from the other consumer, "like a row under `FOR UPDATE`"; the second pod takes the next one. Seen: one pod got #1, #3, the other #2, #4.
+- A ConfigMap change does not restart pods (env is read at container start): `kubectl rollout restart deploy/notifications`.
+- Crash test, `WORK_MS=20000`, pods deleted mid-work. I said "graceful shutdown let the old pod finish" and that was right about the work: after SIGTERM the process kept running (grace period 30 s) and logged `sent`. But the shutdown hook had ALREADY closed the RabbitMQ connection, so the ack failed (`IllegalOperationError: Channel closed`, pod crashed) and RabbitMQ gave the same message to a new pod → notification sent TWICE. (Claude first read this wrong as "old pod died mid-work".)
+- Fix (`notifications:v2`): on SIGTERM 1. `cancel` the consumer (no new messages), 2. wait for the message in progress + ack it, 3. only then close the connection. Must fit inside `terminationGracePeriodSeconds` (default 30 s), after that comes SIGKILL.
+- `v2` still sent twice (Claude tested #40): closing only the CONNECTION can overtake the ack on its way out. `v3` closes the CHANNEL first (waits until RabbitMQ has everything sent on it), then the connection. Tested #41: old pod logs `shutting down: finishing 1 message(s) first` → `sent`, new pods send nothing, queue 0/0.
+- Ack after work = "at least once": never lost, but can arrive twice → the consumer's work should be safe to repeat (idempotent).
+- Checkpoint why ✓: work first, then ack. Doing the work twice is better than saying "done" for work that never happened (ack on arrival + crash = notification lost for good).
 ### Step 7
 ### Step 8
 ### Step 9
